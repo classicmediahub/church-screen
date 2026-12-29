@@ -36,9 +36,9 @@ endif()
 
 set_target_properties_plugin(${CMAKE_PROJECT_NAME} PROPERTIES OUTPUT_NAME ${_name})
 include(FetchContent)
-set(BUILD_SHARED_LIBS OFF)
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
-set(GGML_NATIVE OFF) # so the build also runs on other computers
+set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
 FetchContent_Declare(whisper GIT_REPOSITORY https://github.com/ggml-org/whisper.cpp GIT_TAG c331e9ca30b539cb5104150cabd654b6d6cd011c)
 FetchContent_MakeAvailable(whisper)
 target_sources(${CMAKE_PROJECT_NAME} PRIVATE src/plugin.cpp)
