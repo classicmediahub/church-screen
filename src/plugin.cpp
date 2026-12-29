@@ -37,25 +37,41 @@ static void show(const std::string &target, const std::string &text)
 static void work(Listener *l)
 {
 	whisper_context *ctx = whisper_init_from_file_with_params(l->model.c_str(), whisper_context_default_params());
-	if (!ctx) { blog(LOG_ERROR, "[church-screen] cannot load model"); return; }
+	if (!ctx) {
+		blog(LOG_ERROR, "[church-screen] cannot load model");
+		show(l->target, "Church Screen: cannot load the speech model");
+		return;
+	}
+	blog(LOG_INFO, "[church-screen] model loaded, listening");
+	show(l->target, "Church Screen is listening");
 	std::string last;
+	int waited = 0;
 	while (l->running) {
 		std::this_thread::sleep_for(std::chrono::seconds(1));
 		std::vector<float> clip;
 		{ std::lock_guard<std::mutex> g(l->lock); clip = l->audio; }
-		if (clip.size() < 2 * WHISPER_SAMPLE_RATE) continue;
+		if (clip.size() < 2 * WHISPER_SAMPLE_RATE) {
+			if (last.empty() && ++waited == 10) show(l->target, "Church Screen: no sound from the microphone");
+			continue;
+		}
 		float power = 0;
 		for (float s : clip) power += s * s;
-		if (power / clip.size() < 0.00005f) continue; // skip silence
+		if (power / clip.size() < 0.000001f) continue; // skip silence
 		whisper_full_params p = whisper_full_default_params(WHISPER_SAMPLING_GREEDY);
 		p.language = "en";
 		p.no_context = true;
 		p.print_progress = false;
 		p.initial_prompt = "Turn to John 3:16, Romans 8:28, Psalm 23:1.";
+		auto began = std::chrono::steady_clock::now();
 		if (whisper_full(ctx, p, clip.data(), (int)clip.size()) != 0) continue;
 		std::string heard;
 		for (int i = 0; i < whisper_full_n_segments(ctx); i++) heard += whisper_full_get_segment_text(ctx, i);
+		double took = std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count();
+		blog(LOG_INFO, "[church-screen] %.1f s, heard: %s", took, heard.c_str());
 		std::string ref = find_reference(heard);
+		// Until the first verse is found, show what was heard so problems are visible
+		if (last.empty() && !l->verses.count(ref))
+			show(l->target, "Heard (" + std::to_string((int)(took + 0.5)) + " s): " + heard);
 		auto verse = l->verses.find(ref);
 		if (ref != last && verse != l->verses.end()) {
 			show(l->target, verse->second + "\n" + ref + " (KJV)");
