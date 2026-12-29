@@ -60,6 +60,10 @@ static void work(Listener *l)
 		whisper_full_params p = whisper_full_default_params(WHISPER_SAMPLING_GREEDY);
 		p.language = "en";
 		p.no_context = true;
+		p.audio_ctx = 512; // only process about 10 s of audio, not 30 s
+		p.single_segment = true;
+		p.max_tokens = 48;
+		p.temperature_inc = 0.0f; // never retry, retries are slow
 		p.print_progress = false;
 		p.initial_prompt = "Turn to John 3:16, Romans 8:28, Psalm 23:1.";
 		auto began = std::chrono::steady_clock::now();
@@ -71,7 +75,7 @@ static void work(Listener *l)
 		std::string ref = find_reference(heard);
 		// Until the first verse is found, show what was heard so problems are visible
 		if (last.empty() && !l->verses.count(ref))
-			show(l->target, "Heard (" + std::to_string((int)(took + 0.5)) + " s): " + heard);
+			show(l->target, "Church Screen is listening (" + std::to_string((int)(took + 0.5)) + " s per check)");
 		auto verse = l->verses.find(ref);
 		if (ref != last && verse != l->verses.end()) {
 			show(l->target, verse->second + "\n" + ref + " (KJV)");
